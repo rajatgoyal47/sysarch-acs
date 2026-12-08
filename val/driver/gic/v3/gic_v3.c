@@ -50,20 +50,27 @@ v3_read_gicdTyper(void)
 
 /**
   @brief  Retruns GICR_TYPER value
-  @param  none
-  @return gicr typer value
+  @param  typer - GICR_TYPER value
+  @return status
 **/
-uint64_t
-v3_read_gicr_typer(void)
+uint32_t
+v3_read_gicr_typer(uint64_t *typer)
 {
-  uint64_t cpuRd_base = v3_get_pe_gicr_base();
+  uint64_t cpuRd_base;
 
-  if (cpuRd_base == 0) {
-    val_print(ERROR, "\n       Redistributor not found for current PE", 0);
-    return 0;
+  if (typer == NULL) {
+    val_print(ERROR, "\n       Invalid GICR_TYPER output pointer", 0);
+    return ACS_STATUS_ERR;
   }
 
-  return val_mmio_read64(cpuRd_base + GICR_TYPER);
+  cpuRd_base = v3_get_pe_gicr_base();
+  if (cpuRd_base == 0) {
+    val_print(ERROR, "\n       Redistributor not found for current PE", 0);
+    return ACS_STATUS_ERR;
+  }
+
+  *typer = val_mmio_read64(cpuRd_base + GICR_TYPER);
+  return ACS_STATUS_PASS;
 }
 
 /**
@@ -310,7 +317,7 @@ v3_Init(void)
   uint32_t   route_max;
 #endif
 
-  if (val_gic_espi_support() || val_gic_eppi_support())
+  if (val_gic_espi_support() || (val_gic_eppi_support() == 1))
     v3_extended_init();
 
   /* Get the distributor base */

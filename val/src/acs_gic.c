@@ -156,6 +156,12 @@ val_gic_get_pe_rdbase(uint64_t mpidr)
   uint64_t     affinity, pe_affinity, typer;
   uint64_t     gicrd_granularity;
   uint64_t     gicrd_base, pe_gicrd_base;
+  GIC_INFO_ENTRY *gic_entry;
+
+  if (g_gic_info_table == NULL) {
+      val_print(ERROR, "\n       GIC INFO table not available");
+      return 0;
+  }
 
   pe_affinity = (mpidr & (PE_AFF0 | PE_AFF1 | PE_AFF2)) | ((mpidr & PE_AFF3) >> 8);
 
@@ -163,21 +169,19 @@ val_gic_get_pe_rdbase(uint64_t mpidr)
 
   /* If System doesn't have GICR RD strcture, then use GICCC RD base */
   if (g_gic_info_table->header.num_gicr_rd == 0) {
-      gicrd_base = val_get_gicr_base(&gicrd_baselen, 0);
-      val_print(DEBUG, "\n       gicrd_base 0x%lx", gicrd_base);
+      gic_entry = g_gic_info_table->gic_info;
+      while (gic_entry->type != 0xFF) {
+          if ((gic_entry->type == ENTRY_TYPE_GICC_GICRD) && (gic_entry->base != 0)) {
+              gicrd_base = gic_entry->base;
+              val_print(DEBUG, "\n       gicrd_base 0x%lx", gicrd_base);
 
-      if (gicrd_base == 0)
-          return 0;
-
-      /* If information is present in GICC Structure */
-      if (gicrd_baselen == 0)
-      {
-          affinity = (val_mmio_read64(gicrd_base + GICR_TYPER) & GICR_TYPER_AFF) >> 32;
-          if (affinity == pe_affinity) {
-              return gicrd_base;
+              affinity = (val_mmio_read64(gicrd_base + GICR_TYPER) & GICR_TYPER_AFF) >> 32;
+              if (affinity == pe_affinity)
+                  return gicrd_base;
           }
-          return 0;
+          gic_entry++;
       }
+      return 0;
   }
 
   /* Use GICR RD base structure */
